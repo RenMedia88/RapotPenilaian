@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Raport Kita — Pengelola Nilai Siswa</title>
+<meta name="claude:search" content="Aplikasi raport berbahasa Indonesia untuk mengisi nilai akhir semester siswa. Rata-rata, predikat, dan peringkat dihitung otomatis, lalu raport tiap siswa bisa dilihat dan dicetak.">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef1f6;--card:#fff;--ink:#10182b;--mut:#5b6478;--line:#d5dbe7;--head:#10182b;--gold:#e0a82e;--bad:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0c1220;--card:#151e33;--ink:#e8ecf5;--mut:#9aa5bd;--line:#2b3752;--head:#1c2842;--bad:#ff8a80}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0c1220;--card:#151e33;--ink:#e8ecf5;--mut:#9aa5bd;--line:#2b3752;--head:#1c2842;--bad:#ff8a80}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Plus Jakarta Sans",system-ui,sans-serif}
+header{background:var(--head);color:#fff;border-bottom:4px solid var(--gold);padding:20px 16px}
+header div,main{max-width:960px;margin:0 auto}
+h1{margin:0;font-size:1.7rem;font-weight:800}
+header p{margin:4px 0 0;color:#c3cbde}
+main{padding:16px}
+nav{display:flex;gap:8px;margin-bottom:14px}
+button{font:600 .95rem inherit;font-family:inherit;padding:10px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+nav button{flex:1}
+button.on,button.main{background:var(--gold);border-color:var(--gold);color:#10182b}
+button.del{color:var(--bad)}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+h2{font-size:1.1rem;margin:0 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+label{display:block;font-size:.85rem;color:var(--mut)}
+input,select{width:100%;font:inherit;font-size:16px;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px;border-bottom:1px solid var(--line);text-align:left}
+.n{text-align:center}
+@media print{:root,:root[data-theme]{--bg:#fff;--card:#fff;--ink:#000;--mut:#333;--line:#999;color-scheme:light}header,nav,.noprint{display:none}section{border:0}}
+</style>
+</head>
+<body>
+<header><div><h1>Raport Kita</h1><p>Isi nilai, rata-rata dan peringkat dihitung otomatis.</p></div></header>
+<main>
+<nav><button data-t="data">Data</button><button data-t="nilai">Nilai</button><button data-t="raport">Raport</button></nav>
+<div id="app"></div>
+</main>
+<script>
+const KEY='raport-kita';
+let S={sek:'',kelas:'',smt:'Ganjil',tahun:'2026/2027',wali:'',kkm:75,mapel:['Pendidikan Agama','PPKn','Bahasa Indonesia','Matematika','IPA','IPS','Bahasa Inggris'],siswa:[]};
+try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&v.siswa)S=v}catch(e){}
+let tab='data',sel=0,yakin=null;
+const $=id=>document.getElementById(id);
+const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+const avg=s=>{const v=S.mapel.map(m=>s.nilai[m]).filter(x=>x!==undefined&&x!=='');return v.length?v.reduce((a,b)=>a+Number(b),0)/v.length:null};
+const rank=s=>{const a=avg(s);return a===null?'-':1+S.siswa.filter(o=>avg(o)!==null&&avg(o)>a).length};
+const pred=n=>n>=90?'A':n>=80?'B':n>=S.kkm?'C':'D';
+const fmt=a=>a===null?'-':a.toFixed(2).replace('.',',');
+const opsi=()=>S.siswa.map((s,i)=>`<option value="${i}" ${i===sel?'selected':''}>${esc(s.nama)}</option>`).join('');
+const kosong='<section>Belum ada siswa. Tambahkan dulu di menu Data.</section>';
+const field=(k,l,t='text')=>`<label>${l}<input type="${t}" data-f="${k}" value="${esc(S[k])}"></label>`;
+function daftar(list,type){return list.map((x,i)=>`<tr><td>${esc(type==='s'?x.nama:x)}</td><td class="n"><button class="del" data-del="${type}${i}">${yakin===type+i?'Yakin hapus?':'Hapus'}</button></td></tr>`).join('')}
+function render(){
+ document.querySelectorAll('nav button').forEach(b=>b.className=b.dataset.t===tab?'on':'');
+ sel=Math.min(sel,Math.max(0,S.siswa.length-1));
+ const s=S.siswa[sel];let h='';
+ if(tab==='data'){
+  h=`<section><h2>Identitas sekolah</h2><div class="grid">${field('sek','Nama sekolah')}${field('kelas','Kelas')}${field('smt','Semester')}${field('tahun','Tahun ajaran')}${field('wali','Wali kelas')}${field('kkm','KKM','number')}</div></section>
+  <section><h2>Siswa (${S.siswa.length})</h2><input id="ns" placeholder="Nama siswa"><div class="row"><button class="main" data-add="s">Tambah siswa</button></div><table>${daftar(S.siswa,'s')}</table></section>
+  <section><h2>Mata pelajaran</h2><input id="nm" placeholder="Nama mata pelajaran"><div class="row"><button class="main" data-add="m">Tambah mapel</button></div><table>${daftar(S.mapel,'m')}</table></section>`;
+ }else if(!s){h=kosong}
+ else if(tab==='nilai'){
+  h=`<section><label>Pilih siswa<select id="pilih">${opsi()}</select></label><div class="grid" style="margin-top:12px">${S.mapel.map((m,i)=>`<label>${esc(m)}<input type="number" min="0" max="100" inputmode="numeric" data-n="${i}" value="${esc(s.nilai[m])}"></label>`).join('')}</div><p>Rata-rata: <b id="rt">${fmt(avg(s))}</b>, peringkat <b id="pk">${rank(s)}</b></p></section>`;
+ }else{
+  h=`<section class="noprint"><label>Pilih siswa<select id="pilih">${opsi()}</select></label></section>
+  <section><h2 class="n">LAPORAN HASIL BELAJAR<br>${esc(S.sek)}</h2><p>Nama: <b>${esc(s.nama)}</b><br>Kelas: ${esc(S.kelas)}<br>Semester: ${esc(S.smt)}, tahun ajaran ${esc(S.tahun)}</p>
+  <div class="scroll"><table><tr><th>Mata pelajaran</th><th class="n">Nilai</th><th class="n">Predikat</th><th class="n">Ket.</th></tr>${S.mapel.map(m=>{const v=s.nilai[m],ada=v!==undefined&&v!=='';return`<tr><td>${esc(m)}</td><td class="n">${ada?esc(v):'-'}</td><td class="n">${ada?pred(+v):'-'}</td><td class="n">${ada?(+v>=S.kkm?'Tuntas':'Belum'):'-'}</td></tr>`}).join('')}</table></div>
+  <p>Rata-rata: <b>${fmt(avg(s))}</b><br>Peringkat: <b>${rank(s)}</b> dari ${S.siswa.length} siswa</p>
+  <p style="text-align:right;margin-top:32px">Wali kelas,<br><br><br><br><b>${esc(S.wali)||'................'}</b></p></section>`;
+ }
+ $('app').innerHTML=h;
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const {t,add,del}=b.dataset;
+ if(t){tab=t;yakin=null}
+ if(add){const i=$(add==='s'?'ns':'nm'),v=i.value.trim();if(!v)return i.focus();
+  if(add==='s')S.siswa.push({nama:v,nilai:{}});else if(!S.mapel.includes(v))S.mapel.push(v);save()}
+ if(del){if(yakin===del){(del[0]==='s'?S.siswa:S.mapel).splice(+del.slice(1),1);yakin=null;save()}else yakin=del}
+ render();
+});
+document.addEventListener('input',e=>{
+ const d=e.target.dataset;
+ if(d.f){S[d.f]=e.target.value;save()}
+ if(d.n){const s=S.siswa[sel];let v=e.target.value;if(v!=='')v=Math.min(100,Math.max(0,+v));s.nilai[S.mapel[d.n]]=v;save();$('rt').textContent=fmt(avg(s));$('pk').textContent=rank(s)}
+});
+document.addEventListener('change',e=>{if(e.target.id==='pilih'){sel=+e.target.value;render()}});
+render();
+</script>
+</body>
+</html>
